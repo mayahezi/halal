@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>החלל של שיקי</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e1b4b">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Varela Round","Rubik","Noto Sans Hebrew",Arial,sans-serif;color:#fff}
+body{background:radial-gradient(ellipse at 70% 10%,#4c1d95 0%,#1e1b4b 45%,#0b0a24 100%)}
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;z-index:1;padding:14px}
+.screen.on{display:flex}
+button{font-family:inherit;border:0;cursor:pointer;color:inherit}
+.big{font-size:clamp(28px,5vw,44px);font-weight:800}
+.title{font-size:clamp(34px,7vw,64px);font-weight:900;text-shadow:0 0 18px #a78bfa;margin:2vh 0 0;text-align:center}
+.astro{font-size:clamp(90px,22vw,200px);animation:float 3.5s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-18px) rotate(6deg)}}
+.go{background:linear-gradient(#facc15,#f59e0b);color:#3b0764;border-radius:999px;padding:18px 60px;box-shadow:0 8px 0 #b45309,0 0 30px #facc1588;margin-top:3vh}
+.go:active{transform:translateY(6px);box-shadow:0 2px 0 #b45309}
+.tiles{display:flex;flex-wrap:wrap;gap:3vw;justify-content:center;align-items:center;flex:1;width:100%;max-width:1000px}
+.tile{width:min(40vw,300px);aspect-ratio:1;border-radius:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:clamp(22px,4vw,34px);font-weight:800;box-shadow:0 10px 0 rgba(0,0,0,.35);transition:transform .1s}
+.tile:active{transform:scale(.95)}
+.tile .ic{font-size:clamp(60px,12vw,120px);line-height:1}
+.c1{background:linear-gradient(145deg,#ec4899,#8b5cf6)}.c2{background:linear-gradient(145deg,#06b6d4,#3b82f6)}
+.c3{background:linear-gradient(145deg,#f59e0b,#ef4444)}.c4{background:linear-gradient(145deg,#22c55e,#0ea5e9)}
+.c5{background:linear-gradient(145deg,#a855f7,#6366f1)}.c6{background:linear-gradient(145deg,#f43f5e,#f97316)}
+.games .tile{width:min(28vw,220px);font-size:clamp(17px,2.8vw,26px);border-radius:28px;text-align:center;padding:6px}
+.games .tile .ic{font-size:clamp(46px,8vw,84px)}
+.top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:64px}
+.rnd{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.14);font-size:32px;display:flex;align-items:center;justify-content:center;flex:none}
+.rnd:active{background:rgba(255,255,255,.3)}
+.starcount{font-size:28px;font-weight:800;background:rgba(255,255,255,.12);border-radius:999px;padding:8px 18px}
+/* rocket track */
+.track{flex:1;height:54px;position:relative;margin:0 8px}
+.track .line{position:absolute;top:50%;right:0;left:44px;height:6px;margin-top:-3px;background:repeating-linear-gradient(90deg,#fff6 0 10px,transparent 10px 20px);border-radius:3px}
+.track .planet{position:absolute;left:0;top:50%;transform:translateY(-50%);font-size:44px}
+.track .rocket{position:absolute;top:50%;font-size:44px;transform:translate(0,-50%) rotate(-135deg);transition:right .8s cubic-bezier(.5,1.6,.5,1)}
+/* game */
+.stage{flex:1;width:100%;max-width:1100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh}
+.prompt{display:flex;align-items:center;gap:16px}
+.pic{font-size:clamp(110px,24vh,220px);line-height:1.1;filter:drop-shadow(0 0 24px #fff5)}
+.opts{display:flex;gap:4vw;justify-content:center;flex-wrap:wrap}
+.opt{width:min(27vw,25vh,230px);aspect-ratio:1;border-radius:32px;background:linear-gradient(160deg,#fff,#e0e7ff);color:#312e81;font-size:min(17vw,16vh,150px);font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 0 #6366f1,0 0 30px #818cf855;line-height:1;font-family:"Noto Sans Hebrew",Arial,sans-serif}
+.opt.emo{font-size:min(15vw,14vh,130px)}
+.opt:active{transform:translateY(6px);box-shadow:0 4px 0 #6366f1}
+.opt.good{background:linear-gradient(160deg,#bbf7d0,#4ade80);box-shadow:0 10px 0 #15803d,0 0 50px #4ade80;animation:pop .5s}
+.opt.bad{animation:shake .45s;opacity:.45}
+.opt.hint{animation:glow 1s infinite}
+@keyframes pop{50%{transform:scale(1.15)}}
+@keyframes shake{20%,60%{transform:translateX(-14px)}40%,80%{transform:translateX(14px)}}
+@keyframes glow{50%{box-shadow:0 10px 0 #6366f1,0 0 60px 20px #facc15}}
+.say{width:96px;height:96px;border-radius:50%;background:linear-gradient(#facc15,#f59e0b);font-size:48px;box-shadow:0 6px 0 #b45309;flex:none}
+.say:active{transform:translateY(4px);box-shadow:0 2px 0 #b45309}
+.count{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:min(90vw,700px);font-size:min(12vw,11vh,96px)}
+.count span{transition:transform .2s;cursor:pointer}
+.count span.ct{transform:scale(1.25);filter:drop-shadow(0 0 14px #facc15)}
+/* learn cards */
+.card{background:rgba(255,255,255,.1);border:3px solid #ffffff33;border-radius:40px;padding:3vh 5vw;display:flex;flex-direction:column;align-items:center;gap:1vh;min-width:min(80vw,520px)}
+.card .glyph{font-size:min(38vw,34vh,300px);font-weight:900;line-height:1;color:#fde68a;text-shadow:0 0 30px #f59e0b;font-family:"Noto Sans Hebrew",Arial,sans-serif;cursor:pointer}
+.card .ex{display:flex;align-items:center;gap:14px;font-size:clamp(28px,5vw,48px);font-weight:800;cursor:pointer}
+.card .ex .e{font-size:clamp(60px,10vh,100px)}
+.nav{display:flex;gap:30px}
+.nav .rnd{width:90px;height:90px;font-size:46px}
+/* trace */
+.tracewrap{position:relative;width:min(88vw,62vh,640px);aspect-ratio:1;border-radius:36px;background:rgba(255,255,255,.07);border:3px dashed #ffffff40;touch-action:none}
+.tracewrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.row{display:flex;gap:24px;align-items:center}
+/* overlay */
+#party{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(11,10,36,.85)}
+#party.on{display:flex}
+#party .pl{font-size:min(50vw,40vh);animation:land 1.2s ease-out}
+@keyframes land{0%{transform:scale(.1) rotate(-200deg)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+.burst{position:fixed;font-size:40px;pointer-events:none;z-index:30;animation:fly 1.3s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(360deg);opacity:0}}
+.gal{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;font-size:min(14vw,90px);max-width:900px;overflow:auto;padding:10px}
+.gal span{animation:float 4s ease-in-out infinite}
+/* parent */
+#parent{background:#0f0e2e;overflow:auto;align-items:stretch}
+#parent h2{margin:10px 0 6px;font-size:26px}
+#parent p{margin:4px 0 10px;color:#c7d2fe;font-size:17px}
+.lgrid{display:flex;flex-wrap:wrap;gap:8px}
+.lgrid button{width:62px;height:62px;border-radius:14px;font-size:34px;font-weight:800;background:#312e81;color:#a5b4fc;font-family:"Noto Sans Hebrew",Arial,sans-serif}
+.lgrid button.on{background:#facc15;color:#3b0764}
+.pbtn{background:#4f46e5;border-radius:14px;padding:12px 20px;font-size:19px;font-weight:700;margin:4px}
+.gate{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:6vh}
+.gate input{font-size:40px;width:160px;text-align:center;border-radius:16px;border:0;padding:8px}
+.small{font-size:16px;color:#a5b4fc}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<!-- start -->
+<section class="screen on" id="start">
+ <div class="title">החלל של שיקי</div>
+ <div class="astro" style="margin-top:4vh">🧑‍🚀</div>
+ <button class="go big" id="goBtn">🚀 יוצאים לחלל!</button>
+</section>
+
+<!-- home -->
+<section class="screen" id="home">
+ <div class="top"><button class="rnd" id="parentBtn" title="הורים">⚙️</button><div class="starcount" id="starHome">⭐ 0</div><button class="rnd" data-go="galaxy">🪐</button></div>
+ <div class="tiles">
+  <button class="tile c1" data-menu="letters"><span class="ic" style="font-family:'Noto Sans Hebrew',Arial">אבג</span>אותיות</button>
+  <button class="tile c2" data-menu="numbers"><span class="ic">123</span>מספרים</button>
+ </div>
+</section>
+
+<!-- menu -->
+<section class="screen" id="menu">
+ <div class="top"><button class="rnd" data-go="home">🏠</button><div class="big" id="menuTitle"></div><div style="width:64px"></div></div>
+ <div class="tiles games" id="menuTiles"></div>
+</section>
+
+<!-- game -->
+<section class="screen" id="game">
+ <div class="top"><button class="rnd" id="backBtn">🏠</button>
+  <div class="track"><div class="line"></div><div class="planet" id="trackPlanet">🪐</div><div class="rocket" id="rocket">🚀</div></div>
+ </div>
+ <div class="stage" id="stage"></div>
+</section>
+
+<!-- galaxy -->
+<section class="screen" id="galaxy">
+ <div class="top"><button class="rnd" data-go="home">🏠</button><div class="big">הגלקסיה שלי</div><div style="width:64px"></div></div>
+ <div class="gal" id="gal"></div>
+ <p class="small" id="galEmpty">כל טיסה שמגיעה לכוכב מביאה לך כוכב לכת חדש!</p>
+</section>
+
+<!-- parent -->
+<section class="screen" id="parent">
+ <div class="top"><button class="rnd" data-go="home">🏠</button><div class="big" style="font-size:28px">אזור הורים</div><div style="width:64px"></div></div>
+ <div id="parentBody"></div>
+</section>
+
+<div id="party"><div class="pl" id="partyPlanet">🪐</div><div class="big" style="margin-top:2vh">הרקטה נחתה!</div><button class="go big" id="partyBtn">עוד טיסה 🚀</button></div>
+
+<script src="content.js"></script>
+<script src="audio/map.js"></script>
+<script>
+const C=window.CONTENT, P=C.phrases, AUD=window.AUDIO||{};
+const $=s=>document.querySelector(s);
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const strip=s=>s.replace(/[֑-ׇ]/g,'');
+const FIN={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
+// letters that sound the same / alike: never offered side by side in sound games
+const CONF=[['א','ע'],['ט','ת'],['כ','ק'],['ח','כ'],['ס','ש'],['ב','ו']];
+const confusable=(a,b)=>CONF.some(g=>g.includes(a)&&g.includes(b));
+const WORDS=C.words.map(([w,e])=>{const s=strip(w);const last=s[s.length-1];return{w,e,first:s[0],last:FIN[last]||last,endOk:!('ךםןףץהאעחוי'.includes(last))}});
+const LNAME={};C.letters.forEach(x=>LNAME[x.l]=x.n);
+const PRAISE=['p1','p2','p3','p4','p5','p6'];
+const COUNTERS=['🚀','⭐','🪐','👽','🌙','☄️','🛸','🧑‍🚀'];
+const PLANETS=['🪐','🌍','🌕','☀️','🌟','☄️','🛸','👽','🌎','🌑','💫','🌏','🌖','🚀','🧑‍🚀','🛰️','🌌','⭐','🌠','🔭'];
+
+// ---------- state ----------
+const KEY='shiki-space-v1';
+const DEF={letters:['מ','א','ב','ל','ש','ת'],numMax:5,stars:0,planets:[],stats:{}};
+let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const activeLetters=()=>C.letters.map(x=>x.l).filter(l=>S.letters.includes(l));
+const activeNums=()=>{const a=[];for(let i=1;i<=S.numMax;i++)a.push(i);return a};
+
+// ---------- audio ----------
+let cur=null,queue=[],qToken=0;
+function url(t){const id=AUD[t.normalize('NFC')];return id?'audio/'+id+'.mp3':null}
+function say(...texts){ // plays texts in sequence; returns promise
+ qToken++;const my=qToken;if(cur){cur.onended=null;cur.pause()}
+ if('speechSynthesis'in window)speechSynthesis.cancel();
+ return new Promise(res=>{
+  const next=i=>{
+   if(my!==qToken||i>=texts.length)return res();
+   const t=texts[i],u=url(t);
+   if(u){cur=new Audio(u);cur.onended=()=>next(i+1);cur.onerror=()=>next(i+1);const p=cur.play();if(p&&p.catch)p.catch(()=>next(i+1))}
+   else if('speechSynthesis'in window){const s=new SpeechSynthesisUtterance(strip(t));s.lang='he-IL';s.rate=.85;s.onend=()=>next(i+1);s.onerror=()=>next(i+1);speechSynthesis.speak(s)}
+   else next(i+1);
+  };next(0);
+ });
+}
+const praise=()=>say(P[rand(PRAISE)]);
+
+// ---------- stars bg ----------
+(function(){const c=$('#stars'),x=c.getContext('2d');let st=[];
+ function rs(){c.width=innerWidth;c.height=innerHeight;st=Array.from({length:140},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.8+.3,p:Math.random()*6}))}
+ rs();addEventListener('resize',rs);
+ (function f(t){x.clearRect(0,0,c.width,c.height);for(const s of st){x.globalAlpha=.4+.6*Math.abs(Math.sin(t/900+s.p));x.fillStyle='#fff';x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill()}requestAnimationFrame(f)})(0);
+})();
+
+// ---------- navigation ----------
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+ if(id==='home')$('#starHome').textContent='⭐ '+S.stars;
+ if(id==='galaxy')renderGalaxy();
+ if(id==='parent')renderParentGate();}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){say();show(g.dataset.go)}
+ const m=e.target.closest('[data-menu]');if(m)openMenu(m.dataset.menu)});
+$('#goBtn').onclick=()=>{say(P.hello);show('home')};
+$('#parentBtn').onclick=()=>show('parent');
+
+const MENUS={
+ letters:{t:'אותיות',g:[
+  ['learn','🔭','להכיר אותיות','c5'],['find','👆','מצא את האות','c1'],['trace','✍️','לכתוב באצבע','c4'],
+  ['open','🔊','צליל פותח','c3'],['close','🎯','צליל סוגר','c2']]},
+ numbers:{t:'מספרים',g:[
+  ['nlearn','🔭','להכיר מספרים','c5'],['nfind','👆','מצא את המספר','c1'],['count','🪐','כמה יש?','c3'],['ntrace','✍️','לכתוב באצבע','c4']]}
+};
+function openMenu(k){const m=MENUS[k];$('#menuTitle').textContent=m.t;
+ $('#menuTiles').innerHTML=m.g.map(([id,ic,t,c])=>`<button class="tile ${c}" data-game="${id}"><span class="ic">${ic}</span>${t}</button>`).join('');
+ $('#menuTiles').querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>startGame(b.dataset.game,k));
+ show('menu');}
+
+// ---------- game engine ----------
+const ROUND=5;let G=null;
+$('#backBtn').onclick=()=>{say();G=null;openMenu(lastMenu)};let lastMenu='letters';
+function setRocket(){const p=G?G.done/ROUND:0;$('#rocket').style.right=`calc((100% - 96px) * ${p})`}
+function startGame(type,menu){lastMenu=menu;G={type,done:0,last:null,planet:rand(PLANETS)};$('#trackPlanet').textContent=G.planet;setRocket();show('game');
+ if(type==='learn'||type==='nlearn'){$('.track').style.visibility='hidden';learn(type)}else{$('.track').style.visibility='visible';next()}}
+function next(){if(!G)return;const f={find,open:()=>sound('open'),close:()=>sound('close'),trace:()=>trace('letter'),nfind,count,ntrace:()=>trace('number')}[G.type];f()}
+function scored(){G.done++;S.stars++;save();setRocket();burst();
+ if(G.done>=ROUND){setTimeout(()=>{S.planets.push(G.planet);save();$('#partyPlanet').textContent=G.planet;$('#party').classList.add('on');say(P.landed)},1300)}
+ else setTimeout(next,1500);}
+$('#partyBtn').onclick=()=>{$('#party').classList.remove('on');startGame(G.type,lastMenu)};
+function burst(){const icons=['⭐','✨','🌟','💫'];for(let i=0;i<14;i++){const s=document.createElement('div');s.className='burst';s.textContent=rand(icons);
+ s.style.left=innerWidth/2+'px';s.style.top=innerHeight/2+'px';const a=Math.random()*6.28,d=150+Math.random()*250;
+ s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');document.body.appendChild(s);setTimeout(()=>s.remove(),1400)}}
+// pick a new target, not the same as last time
+function pickTarget(pool){let t;let n=0;do{t=rand(pool);n++}while(pool.length>1&&t===G.last&&n<20);G.last=t;return t}
+// build answer buttons; onRight called when correct
+function options(items,correct,render,onAsk,{emo=false}={}){
+ let wrong=0;const wrap=document.createElement('div');wrap.className='opts';
+ shuffle(items).forEach(it=>{const b=document.createElement('button');b.className='opt'+(emo?' emo':'');b.innerHTML=render(it);
+  b.onclick=()=>{if(wrap.dataset.done)return;
+   if(it===correct){wrap.dataset.done=1;b.classList.add('good');praise();scored()}
+   else{b.classList.add('bad');b.disabled=true;wrong++;
+    if(wrong>=2){wrap.querySelectorAll('.opt').forEach(x=>{if(!x.disabled)x.classList.add('hint')})}
+    say(P[wrong>=2?'almost':'tryAgain']).then(()=>{if(!wrap.dataset.done)onAsk()})}};
+  wrap.appendChild(b)});
+ return wrap;}
+function sayBtn(fn){const b=document.createElement('button');b.className='say';b.textContent='🔊';b.onclick=fn;return b}
+function pickOthers(pool,target,n,ok=()=>true){const o=shuffle(pool.filter(x=>x!==target&&ok(x)));return o.slice(0,n)}
+// fill up with letters outside the active set if the set is small
+function letterOpts(target,n,soundSafe){const okf=x=>!soundSafe||!confusable(x,target);
+ let o=pickOthers(activeLetters(),target,n,okf);
+ if(o.length<n)o=o.concat(pickOthers(C.letters.map(x=>x.l).filter(x=>!o.includes(x)),target,n-o.length,okf));
+ return [target,...o];}
+
+function find(){const st=$('#stage');const t=pickTarget(activeLetters());
+ const ask=()=>say(P.whereLetter,LNAME[t]);
+ st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
+ const lab=document.createElement('div');lab.className='big';lab.textContent='איפה האות?';pr.appendChild(lab);st.appendChild(pr);
+ st.appendChild(options(letterOpts(t,2,false),t,x=>x,ask));ask();}
+
+function nfind(){const st=$('#stage');const t=pickTarget(activeNums());
+ const ask=()=>say(P.whereNumber,C.numbers[t]);
+ let o=pickOthers(activeNums(),t,2);if(o.length<2)o=o.concat(pickOthers([0,1,2,3,4,5,6,7,8,9,10].filter(x=>!o.includes(x)),t,2-o.length));
+ st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
+ const lab=document.createElement('div');lab.className='big';lab.textContent='איפה המספר?';pr.appendChild(lab);st.appendChild(pr);
+ st.appendChild(options([t,...o],t,x=>x,ask));ask();}
+
+function count(){const st=$('#stage');const t=pickTarget(activeNums());const ic=rand(COUNTERS);
+ const ask=()=>say(P.howMany);
+ let o=pickOthers(activeNums(),t,2);if(o.length<2)o=o.concat(pickOthers([1,2,3,4,5,6,7,8,9,10].filter(x=>!o.includes(x)),t,2-o.length));
+ st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
+ const lab=document.createElement('div');lab.className='big';lab.textContent='כמה יש? (אפשר ללחוץ ולספור)';pr.appendChild(lab);st.appendChild(pr);
+ const cw=document.createElement('div');cw.className='count';let n=0;
+ for(let i=0;i<t;i++){const s=document.createElement('span');s.textContent=ic;s.onclick=()=>{if(s.classList.contains('ct'))return;s.classList.add('ct');n++;say(C.numbers[n])};cw.appendChild(s)}
+ st.appendChild(cw);st.appendChild(options([t,...o],t,x=>x,ask));ask();}
+
+function sound(kind){const st=$('#stage');const key=kind==='open'?'first':'last';
+ const act=activeLetters();
+ const pool=WORDS.filter(w=>act.includes(w[key])&&(kind==='open'||w.endOk));
+ st.innerHTML='';
+ if(pool.length<1){st.innerHTML='<div class="big" style="text-align:center">צריך להוסיף עוד אותיות באזור ההורים ⚙️</div>';return}
+ const letterOk=l=>WORDS.some(w=>w[key]===l&&(kind==='open'||w.endOk));
+ const typeB=Math.random()<.4&&act.filter(letterOk).length>=1;
+ if(!typeB){ // picture -> which letter
+  const w=pickTarget(pool);const t=w[key];
+  const ask=()=>say(P[kind==='open'?'startsWhich':'endsWhich'],w.w);
+  const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
+  const pic=document.createElement('div');pic.className='pic';pic.textContent=w.e;pic.onclick=()=>say(w.w);pr.appendChild(pic);st.appendChild(pr);
+  st.appendChild(options(letterOpts(t,2,true),t,x=>x,ask));ask();
+ }else{ // letter -> which picture
+  const L=pickTarget(act.filter(letterOk));
+  const right=rand(WORDS.filter(w=>w[key]===L&&(kind==='open'||w.endOk)));
+  const others=shuffle(WORDS.filter(w=>w[key]!==L&&!confusable(w[key],L)&&(kind==='open'||w.endOk)&&w[kind==='open'?'last':'first']!==L)).slice(0,2);
+  const ask=()=>say(P[kind==='open'?'whatStarts':'whatEnds'],LNAME[L]);
+  const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
+  const g=document.createElement('div');g.className='pic';g.style.cssText='font-family:"Noto Sans Hebrew",Arial;font-weight:900;color:#fde68a;text-shadow:0 0 30px #f59e0b';g.textContent=L;g.onclick=()=>say(LNAME[L]);pr.appendChild(g);st.appendChild(pr);
+  const op=options([right,...others],right,x=>x.e,ask,{emo:true});st.appendChild(op);
+  ask();
+ }}
+
+// ---------- learn cards ----------
+function learn(type){const st=$('#stage');let i=0;
+ const items=type==='learn'?activeLetters():[0,...activeNums()];
+ function draw(){st.innerHTML='';const it=items[i];const card=document.createElement('div');card.className='card';
+  if(type==='learn'){const ws=WORDS.filter(w=>w.first===it);const w=ws[Math.floor(Math.random()*ws.length)];
+   card.innerHTML=`<div class="glyph">${it}</div><div class="ex"><span class="e">${w.e}</span><span>${w.w}</span></div>`;
+   const play=()=>say(LNAME[it],P.like,w.w);card.querySelector('.glyph').onclick=play;card.querySelector('.ex').onclick=()=>say(w.w);play();}
+  else{const ic=rand(COUNTERS);
+   card.innerHTML=`<div class="glyph">${it}</div><div class="count">${Array.from({length:it},()=>`<span>${ic}</span>`).join('')||'<span style="opacity:.5">🌑</span>'}</div>`;
+   card.querySelector('.glyph').onclick=()=>say(C.numbers[it]);
+   const sp=[...card.querySelectorAll('.count span')];
+   const countUp=async()=>{if(it===0){say(C.numbers[0]);return}sp.forEach(s=>s.classList.remove('ct'));
+    for(let k=0;k<it;k++){sp[k].classList.add('ct');await say(C.numbers[k+1]);if(!document.contains(card))return}};
+   card.querySelector('.count').onclick=countUp;countUp();}
+  st.appendChild(card);
+  const nav=document.createElement('div');nav.className='nav';
+  nav.innerHTML='<button class="rnd" id="nx">➡️</button><button class="rnd" id="pv">⬅️</button>';
+  st.appendChild(nav);
+  // RTL: right arrow = previous, left arrow = next
+  nav.querySelector('#nx').onclick=()=>{i=(i-1+items.length)%items.length;draw()};
+  nav.querySelector('#pv').onclick=()=>{i=(i+1)%items.length;draw()};}
+ draw();}
+
+// ---------- finger tracing ----------
+function trace(kind){const st=$('#stage');
+ const t=kind==='letter'?pickTarget(activeLetters()):pickTarget(activeNums());
+ const txt=String(t);const nameT=kind==='letter'?LNAME[t]:C.numbers[t];
+ const ask=()=>say(P[kind==='letter'?'traceLetter':'traceNumber'],nameT);
+ st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
+ const lab=document.createElement('div');lab.className='big';lab.textContent='כותבים באצבע ✍️';pr.appendChild(lab);st.appendChild(pr);
+ const wrap=document.createElement('div');wrap.className='tracewrap';
+ const bg=document.createElement('canvas'),fg=document.createElement('canvas');wrap.append(bg,fg);st.appendChild(wrap);
+ const row=document.createElement('div');row.className='row';
+ const clr=document.createElement('button');clr.className='rnd';clr.style.cssText='width:80px;height:80px;font-size:40px';clr.textContent='🧽';row.appendChild(clr);st.appendChild(row);
+ const N=600;[bg,fg].forEach(c=>{c.width=N;c.height=N});
+ const fam='px "Noto Sans Hebrew", Arial, sans-serif';
+ const tmp=document.createElement('canvas').getContext('2d');tmp.font='900 100'+fam;
+ const mm=tmp.measureText(txt);const gw=(mm.actualBoundingBoxLeft||0)+(mm.actualBoundingBoxRight||60),gh=(mm.actualBoundingBoxAscent||70)+(mm.actualBoundingBoxDescent||0);
+ const size=Math.min(N*.66/gw,N*.7/gh)*100;const font=Math.round(size)+fam;
+ function place(ctx){ctx.font='900 '+font;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  const m=ctx.measureText(txt);const asc=m.actualBoundingBoxAscent||size*.7,desc=m.actualBoundingBoxDescent||0;
+  const dx=((m.actualBoundingBoxLeft||0)-(m.actualBoundingBoxRight||0))/2;ctx.translate(dx,0);
+  return N/2+(asc+desc)/2-desc}
+ const b=bg.getContext('2d');let y=place(b);
+ b.fillStyle='rgba(167,139,250,.28)';b.fillText(txt,N/2,y);
+ b.setLineDash([16,14]);b.lineWidth=5;b.strokeStyle='#fff';b.lineJoin='round';b.strokeText(txt,N/2,y);
+ // masks
+ const mk=document.createElement('canvas');mk.width=mk.height=N;const m=mk.getContext('2d');place(m);m.fillStyle='#000';m.fillText(txt,N/2,y);
+ const mask=m.getImageData(0,0,N,N).data;
+ const dl=document.createElement('canvas');dl.width=dl.height=N;const d=dl.getContext('2d');place(d);d.fillStyle=d.strokeStyle='#000';d.lineWidth=70;d.lineJoin='round';d.fillText(txt,N/2,y);d.strokeText(txt,N/2,y);
+ const dmask=d.getImageData(0,0,N,N).data;
+ const f=fg.getContext('2d');f.lineCap=f.lineJoin='round';f.lineWidth=48;f.strokeStyle='#facc15';f.shadowColor='#fde047';f.shadowBlur=18;
+ let drawing=false,lx=0,ly=0,done=false,nudged=false;
+ const pos=e=>{const r=fg.getBoundingClientRect();return[(e.clientX-r.left)*N/r.width,(e.clientY-r.top)*N/r.height]};
+ fg.onpointerdown=e=>{if(done)return;fg.setPointerCapture(e.pointerId);drawing=true;[lx,ly]=pos(e);f.beginPath();f.arc(lx,ly,1,0,7);f.stroke()};
+ fg.onpointermove=e=>{if(!drawing)return;const[x,y2]=pos(e);f.beginPath();f.moveTo(lx,ly);f.lineTo(x,y2);f.stroke();lx=x;ly=y2};
+ fg.onpointerup=fg.onpointercancel=()=>{if(!drawing)return;drawing=false;check()};
+ clr.onclick=()=>{if(done)return;f.clearRect(0,0,N,N);nudged=false};
+ function check(){const dr=f.getImageData(0,0,N,N).data;let tot=0,cov=0,drawn=0,inside=0;
+  for(let i=3;i<dr.length;i+=16){const isM=mask[i]>100,isD=dr[i]>100;if(isM){tot++;if(isD)cov++}if(isD){drawn++;if(dmask[i]>100)inside++}}
+  const c=tot?cov/tot:0,ins=drawn?inside/drawn:0;
+  if(c>=.62&&ins>=.55){done=true;praise();
+   b.setLineDash([]);b.fillStyle='#fde68a';b.fillText(txt,N/2,y);f.clearRect(0,0,N,N);setTimeout(()=>say(nameT),900);scored()}
+  else if(c>=.35&&!nudged){nudged=true;say(P.traceMore)}
+  else if(ins<.35&&drawn>400){f.clearRect(0,0,N,N);say(P.tryAgain).then(ask)}}
+ ask();}
+
+// ---------- galaxy ----------
+function renderGalaxy(){$('#gal').innerHTML=S.planets.map((p,i)=>`<span style="animation-delay:${-i*.37}s">${p}</span>`).join('');$('#galEmpty').style.display=S.planets.length?'none':'block'}
+
+// ---------- parent area ----------
+function renderParentGate(){const a=6+Math.floor(Math.random()*4),bb=5+Math.floor(Math.random()*4);
+ $('#parentBody').innerHTML=`<div class="gate"><div class="big" style="font-size:30px">שאלה להורים: כמה זה ${a} × ${bb}?</div><input id="gateIn" inputmode="numeric"><button class="pbtn" id="gateOk">כניסה</button></div>`;
+ $('#gateOk').onclick=()=>{if(+$('#gateIn').value===a*bb)renderParent();else $('#gateIn').value=''};}
+function renderParent(){const all=C.letters.map(x=>x.l);
+ $('#parentBody').innerHTML=`
+ <h2>אילו אותיות שיקי לומד עכשיו?</h2>
+ <p>מסמנים רק את האותיות שהוא מכיר או לומד עכשיו (בגן). כל המשחקים משתמשים רק בהן. אפשר להוסיף אות אחת בכל פעם.</p>
+ <div class="lgrid" id="lg">${all.map(l=>`<button data-l="${l}" class="${S.letters.includes(l)?'on':''}">${l}</button>`).join('')}</div>
+ <div><button class="pbtn" id="allL">כל האותיות</button><button class="pbtn" id="noneL">נקה הכל</button></div>
+ <h2>מספרים</h2>
+ <p>עד איזה מספר?</p>
+ <div><button class="pbtn" data-n="3">עד 3</button><button class="pbtn" data-n="5">עד 5</button><button class="pbtn" data-n="10">עד 10</button></div>
+ <p id="nmx"></p>
+ <h2>התקדמות</h2>
+ <p>⭐ ${S.stars} כוכבים · 🪐 ${S.planets.length} כוכבי לכת</p>
+ <button class="pbtn" id="reset" style="background:#9f1239">איפוס התקדמות</button>
+ <p class="small">"צליל סוגר" משתמש רק במילים שנגמרות באות רגילה (לא אותיות סופיות), כדי שיהיה פשוט.</p>`;
+ const upd=()=>{$('#nmx').textContent='נבחר: עד '+S.numMax};upd();
+ $('#lg').querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const l=bt.dataset.l;
+  if(S.letters.includes(l)){if(S.letters.length<=1)return;S.letters=S.letters.filter(x=>x!==l)}else S.letters.push(l);save();bt.classList.toggle('on')});
+ $('#allL').onclick=()=>{S.letters=all.slice();save();renderParent()};
+ $('#noneL').onclick=()=>{S.letters=[all[0]];save();renderParent()};
+ document.querySelectorAll('[data-n]').forEach(bt=>bt.onclick=()=>{S.numMax=+bt.dataset.n;save();upd()});
+ $('#reset').onclick=()=>{S.stars=0;S.planets=[];save();renderParent()};}
+
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
