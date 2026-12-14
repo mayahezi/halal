@@ -166,14 +166,16 @@ const activeLetters=()=>C.letters.map(x=>x.l).filter(l=>S.letters.includes(l));
 const activeNums=()=>{const a=[];for(let i=1;i<=S.numMax;i++)a.push(i);return a};
 
 // ---------- audio ----------
-let cur=null,queue=[],qToken=0;
+let cur=null,qToken=0,curRes=null;
 function url(t){const id=AUD[t.normalize('NFC')];return id?'audio/'+id+'.mp3':null}
 function say(...texts){ // plays texts in sequence; returns promise
- qToken++;const my=qToken;if(cur){cur.onended=null;cur.pause()}
+ qToken++;const my=qToken;if(cur){cur.onended=null;cur.onerror=null;cur.pause()}
  if('speechSynthesis'in window)speechSynthesis.cancel();
- return new Promise(res=>{
+ if(curRes){const r=curRes;curRes=null;r(false)} // an interrupted sequence ends as "false"
+ return new Promise(res=>{curRes=res;
   const next=i=>{
-   if(my!==qToken||i>=texts.length)return res();
+   if(my!==qToken)return;
+   if(i>=texts.length){if(curRes===res)curRes=null;return res(true)}
    const t=texts[i],u=url(t);
    if(u){cur=new Audio(u);cur.onended=()=>next(i+1);cur.onerror=()=>next(i+1);const p=cur.play();if(p&&p.catch)p.catch(()=>next(i+1))}
    else if('speechSynthesis'in window){const s=new SpeechSynthesisUtterance(strip(t));s.lang='he-IL';s.rate=.85;s.onend=()=>next(i+1);s.onerror=()=>next(i+1);speechSynthesis.speak(s)}
@@ -182,6 +184,9 @@ function say(...texts){ // plays texts in sequence; returns promise
  });
 }
 const praise=()=>say(P[rand(PRAISE)]);
+// letter names are only ever spoken inside a sentence ("הָאוֹת בֵּית"), so the voice reads them as letters
+const tl=(k,L)=>P[k].replace('{L}',LNAME[L]);
+const tn=(k,n)=>P[k].replace('{N}',C.numbers[n]);
 
 // ---------- stars bg ----------
 (function(){const c=$('#stars'),x=c.getContext('2d');let st=[];
@@ -248,13 +253,13 @@ function letterOpts(target,n,soundSafe){const okf=x=>!soundSafe||!confusable(x,t
  return [target,...o];}
 
 function find(){const st=$('#stage');const t=pickTarget(activeLetters());
- const ask=()=>say(P.whereLetter,LNAME[t]);
+ const ask=()=>say(tl('tWhereLetter',t));
  st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
  const lab=document.createElement('div');lab.className='big';lab.textContent='איפה האות?';pr.appendChild(lab);st.appendChild(pr);
  st.appendChild(options(letterOpts(t,2,false),t,x=>x,ask));ask();}
 
 function nfind(){const st=$('#stage');const t=pickTarget(activeNums());
- const ask=()=>say(P.whereNumber,C.numbers[t]);
+ const ask=()=>say(tn('tWhereNumber',t));
  let o=pickOthers(activeNums(),t,2);if(o.length<2)o=o.concat(pickOthers([0,1,2,3,4,5,6,7,8,9,10].filter(x=>!o.includes(x)),t,2-o.length));
  st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
  const lab=document.createElement('div');lab.className='big';lab.textContent='איפה המספר?';pr.appendChild(lab);st.appendChild(pr);
@@ -265,8 +270,9 @@ function count(){const st=$('#stage');const t=pickTarget(activeNums());const ic=
  let o=pickOthers(activeNums(),t,2);if(o.length<2)o=o.concat(pickOthers([1,2,3,4,5,6,7,8,9,10].filter(x=>!o.includes(x)),t,2-o.length));
  st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
  const lab=document.createElement('div');lab.className='big';lab.textContent='כמה יש? (אפשר ללחוץ ולספור)';pr.appendChild(lab);st.appendChild(pr);
- const cw=document.createElement('div');cw.className='count';let n=0;
- for(let i=0;i<t;i++){const s=document.createElement('span');s.textContent=ic;s.onclick=()=>{if(s.classList.contains('ct'))return;s.classList.add('ct');n++;say(C.numbers[n])};cw.appendChild(s)}
+ const cw=document.createElement('div');cw.className='count';
+ for(let i=0;i<t;i++){const s=document.createElement('span');s.textContent=ic;cw.appendChild(s)}
+ tapCount([...cw.children]);
  st.appendChild(cw);st.appendChild(options([t,...o],t,x=>x,ask));ask();}
 
 function sound(kind){const st=$('#stage');const key=kind==='open'?'first':'last';
@@ -286,12 +292,22 @@ function sound(kind){const st=$('#stage');const key=kind==='open'?'first':'last'
   const L=pickTarget(act.filter(letterOk));
   const right=rand(WORDS.filter(w=>w[key]===L&&(kind==='open'||w.endOk)));
   const others=shuffle(WORDS.filter(w=>w[key]!==L&&!confusable(w[key],L)&&(kind==='open'||w.endOk)&&w[kind==='open'?'last':'first']!==L)).slice(0,2);
-  const ask=()=>say(P[kind==='open'?'whatStarts':'whatEnds'],LNAME[L]);
+  const ask=()=>say(tl(kind==='open'?'tWhatStarts':'tWhatEnds',L));
   const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
-  const g=document.createElement('div');g.className='pic';g.style.cssText='font-family:"Noto Sans Hebrew",Arial;font-weight:900;color:#fde68a;text-shadow:0 0 30px #f59e0b';g.textContent=L;g.onclick=()=>say(LNAME[L]);pr.appendChild(g);st.appendChild(pr);
+  const g=document.createElement('div');g.className='pic';g.style.cssText='font-family:"Noto Sans Hebrew",Arial;font-weight:900;color:#fde68a;text-shadow:0 0 30px #f59e0b';g.textContent=L;g.onclick=()=>say(tl('tLetter',L));pr.appendChild(g);st.appendChild(pr);
   const op=options([right,...others],right,x=>x.e,ask,{emo:true});st.appendChild(op);
   ask();
  }}
+
+// tap each item: it lights up and says the next number. Tapping after all are lit starts again.
+function tapCount(spans,before){
+ const lit=()=>spans.filter(x=>x.classList.contains('ct')).length;
+ const reset=()=>spans.forEach(x=>x.classList.remove('ct'));
+ spans.forEach(s=>s.onclick=e=>{e.stopPropagation();if(before)before();
+  if(lit()===spans.length)reset();
+  if(s.classList.contains('ct'))return;
+  s.classList.add('ct');say(C.numbers[lit()])});
+ return {reset};}
 
 // ---------- learn cards ----------
 function learn(type){const st=$('#stage');let i=0;
@@ -299,14 +315,15 @@ function learn(type){const st=$('#stage');let i=0;
  function draw(){st.innerHTML='';const it=items[i];const card=document.createElement('div');card.className='card';
   if(type==='learn'){const ws=WORDS.filter(w=>w.first===it);const w=ws[Math.floor(Math.random()*ws.length)];
    card.innerHTML=`<div class="glyph">${it}</div><div class="ex"><span class="e">${w.e}</span><span>${w.w}</span></div>`;
-   const play=()=>say(LNAME[it],P.like,w.w);card.querySelector('.glyph').onclick=play;card.querySelector('.ex').onclick=()=>say(w.w);play();}
+   const play=()=>say(tl('tLetter',it),P.like,w.w);card.querySelector('.glyph').onclick=play;card.querySelector('.ex').onclick=()=>say(w.w);play();}
   else{const ic=rand(COUNTERS);
    card.innerHTML=`<div class="glyph">${it}</div><div class="count">${Array.from({length:it},()=>`<span>${ic}</span>`).join('')||'<span style="opacity:.5">🌑</span>'}</div>`;
-   card.querySelector('.glyph').onclick=()=>say(C.numbers[it]);
    const sp=[...card.querySelectorAll('.count span')];
-   const countUp=async()=>{if(it===0){say(C.numbers[0]);return}sp.forEach(s=>s.classList.remove('ct'));
-    for(let k=0;k<it;k++){sp[k].classList.add('ct');await say(C.numbers[k+1]);if(!document.contains(card))return}};
-   card.querySelector('.count').onclick=countUp;countUp();}
+   let auto=false;const tc=it?tapCount(sp,()=>{if(auto){auto=false;tc.reset()}}):null;
+   // first the app counts by itself once; any tap stops it and the child counts alone
+   const countUp=async()=>{if(it===0){say(C.numbers[0]);return}tc.reset();auto=true;
+    for(let k=0;k<it;k++){if(!auto)return;sp[k].classList.add('ct');if(!await say(C.numbers[k+1]))return}auto=false};
+   card.querySelector('.glyph').onclick=countUp;countUp();}
   st.appendChild(card);
   const nav=document.createElement('div');nav.className='nav';
   nav.innerHTML='<button class="rnd" id="nx">➡️</button><button class="rnd" id="pv">⬅️</button>';
@@ -319,8 +336,8 @@ function learn(type){const st=$('#stage');let i=0;
 // ---------- finger tracing ----------
 function trace(kind){const st=$('#stage');
  const t=kind==='letter'?pickTarget(activeLetters()):pickTarget(activeNums());
- const txt=String(t);const nameT=kind==='letter'?LNAME[t]:C.numbers[t];
- const ask=()=>say(P[kind==='letter'?'traceLetter':'traceNumber'],nameT);
+ const txt=String(t);const nameT=kind==='letter'?tl('tLetter',t):C.numbers[t];
+ const ask=()=>say(kind==='letter'?tl('tTraceLetter',t):tn('tTraceNumber',t));
  st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
  const lab=document.createElement('div');lab.className='big';lab.textContent='כותבים באצבע ✍️';pr.appendChild(lab);st.appendChild(pr);
  const wrap=document.createElement('div');wrap.className='tracewrap';
