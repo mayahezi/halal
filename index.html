@@ -42,10 +42,10 @@ button{font-family:inherit;border:0;cursor:pointer;color:inherit}
 /* game */
 .stage{flex:1;width:100%;max-width:1100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh}
 .prompt{display:flex;align-items:center;gap:16px}
-.pic{font-size:clamp(110px,24vh,220px);line-height:1.1;filter:drop-shadow(0 0 24px #fff5)}
+.pic{font-size:clamp(130px,30vh,270px);line-height:1.1;filter:drop-shadow(0 0 24px #fff5)}
 .opts{display:flex;gap:4vw;justify-content:center;flex-wrap:wrap}
 .opt{width:min(27vw,25vh,230px);aspect-ratio:1;border-radius:32px;background:linear-gradient(160deg,#fff,#e0e7ff);color:#312e81;font-size:min(17vw,16vh,150px);font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 0 #6366f1,0 0 30px #818cf855;line-height:1;font-family:"Noto Sans Hebrew",Arial,sans-serif}
-.opt.emo{font-size:min(15vw,14vh,130px)}
+.opt.emo{font-size:min(20vw,18vh,170px)}
 .opt:active{transform:translateY(6px);box-shadow:0 4px 0 #6366f1}
 .opt.good{background:linear-gradient(160deg,#bbf7d0,#4ade80);box-shadow:0 10px 0 #15803d,0 0 50px #4ade80;animation:pop .5s}
 .opt.bad{animation:shake .45s;opacity:.45}
@@ -89,6 +89,12 @@ button{font-family:inherit;border:0;cursor:pointer;color:inherit}
 .gate{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:6vh}
 .gate input{font-size:40px;width:160px;text-align:center;border-radius:16px;border:0;padding:8px}
 .small{font-size:16px;color:#a5b4fc}
+.demo{pointer-events:none}
+.rk{position:fixed;font-size:90px;z-index:40;pointer-events:none;bottom:-100px;left:50%;animation:rk 2.2s ease-in forwards}
+@keyframes rk{to{transform:translate(-50%,-130vh) rotate(0)}}
+.rec{display:flex;align-items:center;gap:6px;margin:4px 0}.rec b{font-size:30px;width:44px;font-family:"Noto Sans Hebrew",Arial}
+.rec button{background:#312e81;border-radius:12px;padding:8px 14px;font-size:20px}.rec button.on{background:#dc2626}
+.rec .has{color:#4ade80}
 </style>
 </head>
 <body>
@@ -167,7 +173,14 @@ const activeNums=()=>{const a=[];for(let i=1;i<=S.numMax;i++)a.push(i);return a}
 
 // ---------- audio ----------
 let cur=null,qToken=0,curRes=null;
-function url(t){const id=AUD[t.normalize('NFC')];return id?'audio/'+id+'.mp3':null}
+const OVR={};
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('shiki-rec',1);r.onupgradeneeded=()=>r.result.createObjectStore('r');r.onsuccess=()=>res(r.result);r.onerror=rej});
+async function recAll(){try{const d=await idb();const st=d.transaction('r').objectStore('r');const ks=await new Promise(r=>{const q=st.getAllKeys();q.onsuccess=()=>r(q.result)});
+ for(const k of ks){const b=await new Promise(r=>{const q=d.transaction('r').objectStore('r').get(k);q.onsuccess=()=>r(q.result)});if(b)OVR[k]=URL.createObjectURL(b)}}catch(e){}}
+async function recPut(k,blob){const d=await idb();await new Promise(r=>{const t=d.transaction('r','readwrite');blob?t.objectStore('r').put(blob,k):t.objectStore('r').delete(k);t.oncomplete=r});
+ if(OVR[k])URL.revokeObjectURL(OVR[k]);if(blob)OVR[k]=URL.createObjectURL(blob);else delete OVR[k]}
+recAll();
+function url(t){if(OVR[t.normalize('NFC')])return OVR[t.normalize('NFC')];const id=AUD[t.normalize('NFC')];return id?'audio/'+id+'.mp3':null}
 function say(...texts){ // plays texts in sequence; returns promise
  qToken++;const my=qToken;if(cur){cur.onended=null;cur.onerror=null;cur.pause()}
  if('speechSynthesis'in window)speechSynthesis.cancel();
@@ -208,7 +221,8 @@ $('#parentBtn').onclick=()=>show('parent');
 const MENUS={
  letters:{t:'אותיות',g:[
   ['learn','🔭','להכיר אותיות','c5'],['find','👆','מצא את האות','c1'],['trace','✍️','לכתוב באצבע','c4'],
-  ['open','🔊','צליל פותח','c3'],['close','🎯','צליל סוגר','c2']]},
+  ['open','🔊','צליל פותח','c3'],['close','🎯','צליל סוגר','c2'],
+  ['review','🔁','לחזור על מה שקשה','c6'],['boss','👾','משימה מיוחדת','c1']]},
  numbers:{t:'מספרים',g:[
   ['nlearn','🔭','להכיר מספרים','c5'],['nfind','👆','מצא את המספר','c1'],['count','🪐','כמה יש?','c3'],['ntrace','✍️','לכתוב באצבע','c4']]}
 };
@@ -220,12 +234,19 @@ function openMenu(k){const m=MENUS[k];$('#menuTitle').textContent=m.t;
 // ---------- game engine ----------
 const ROUND=5;let G=null;
 $('#backBtn').onclick=()=>{say();G=null;openMenu(lastMenu)};let lastMenu='letters';
-function setRocket(){const p=G?G.done/ROUND:0;$('#rocket').style.right=`calc((100% - 96px) * ${p})`}
-function startGame(type,menu){lastMenu=menu;G={type,done:0,last:null,planet:rand(PLANETS)};$('#trackPlanet').textContent=G.planet;setRocket();show('game');
+const RLEN=()=>G.type==='boss'?3:ROUND;
+function setRocket(){const p=G?G.done/RLEN():0;$('#rocket').style.right=`calc((100% - 96px) * ${p})`}
+function startGame(type,menu){lastMenu=menu;G={type,done:0,last:null,planet:rand(PLANETS),streak:0};$('#trackPlanet').textContent=G.planet;setRocket();show('game');
  if(type==='learn'||type==='nlearn'){$('.track').style.visibility='hidden';learn(type)}else{$('.track').style.visibility='visible';next()}}
-function next(){if(!G)return;const f={find,open:()=>sound('open'),close:()=>sound('close'),trace:()=>trace('letter'),nfind,count,ntrace:()=>trace('number')}[G.type];f()}
+function next(){if(!G)return;if(G.type==='boss'){const k=rand(['find','open','close']);G.sub=k;return (k==='find'?find:()=>sound(k))()}
+ const f={review:find,find,open:()=>sound('open'),close:()=>sound('close'),trace:()=>trace('letter'),nfind,count,ntrace:()=>trace('number')}[G.type];f()}
+function stat(ok){if(!curL)return;const o=S.stats[curL]||(S.stats[curL]={ok:0,bad:0});ok?o.ok++:o.bad++;save()}
+let curL=null;
+const weak=()=>activeLetters().filter(l=>{const o=S.stats[l];return o&&o.bad>0&&o.bad*2>o.ok*0.8});
+function launch(){const r=document.createElement('div');r.className='rk';r.textContent='🚀';document.body.appendChild(r);setTimeout(()=>r.remove(),2300)}
 function scored(){G.done++;S.stars++;save();setRocket();burst();
- if(G.done>=ROUND){setTimeout(()=>{S.planets.push(G.planet);save();$('#partyPlanet').textContent=G.planet;$('#party').classList.add('on');say(P.landed)},1300)}
+ if(G.hadErr)G.streak=0;else{G.streak++;if(G.streak%3===0){launch()}}G.hadErr=false;
+ if(G.done>=RLEN()){setTimeout(()=>{S.planets.push(G.planet);save();$('#partyPlanet').textContent=G.planet;$('#party').classList.add('on');say(P.landed)},1300)}
  else setTimeout(next,1500);}
 $('#partyBtn').onclick=()=>{$('#party').classList.remove('on');startGame(G.type,lastMenu)};
 function burst(){const icons=['⭐','✨','🌟','💫'];for(let i=0;i<14;i++){const s=document.createElement('div');s.className='burst';s.textContent=rand(icons);
@@ -238,8 +259,8 @@ function options(items,correct,render,onAsk,{emo=false}={}){
  let wrong=0;const wrap=document.createElement('div');wrap.className='opts';
  shuffle(items).forEach(it=>{const b=document.createElement('button');b.className='opt'+(emo?' emo':'');b.innerHTML=render(it);
   b.onclick=()=>{if(wrap.dataset.done)return;
-   if(it===correct){wrap.dataset.done=1;b.classList.add('good');praise();scored()}
-   else{b.classList.add('bad');b.disabled=true;wrong++;
+   if(it===correct){wrap.dataset.done=1;b.classList.add('good');if(!wrong)stat(true);praise();scored()}
+   else{b.classList.add('bad');b.disabled=true;wrong++;if(wrong===1){stat(false);if(G)G.hadErr=true}
     if(wrong>=2){wrap.querySelectorAll('.opt').forEach(x=>{if(!x.disabled)x.classList.add('hint')})}
     say(P[wrong>=2?'almost':'tryAgain']).then(()=>{if(!wrap.dataset.done)onAsk()})}};
   wrap.appendChild(b)});
@@ -252,7 +273,7 @@ function letterOpts(target,n,soundSafe){const okf=x=>!soundSafe||!confusable(x,t
  if(o.length<n)o=o.concat(pickOthers(C.letters.map(x=>x.l).filter(x=>!o.includes(x)),target,n-o.length,okf));
  return [target,...o];}
 
-function find(){const st=$('#stage');const t=pickTarget(activeLetters());
+function find(){const st=$('#stage');const wk=G.type==='review'?weak():[];const t=pickTarget(wk.length?wk:activeLetters());curL=t;
  const ask=()=>say(tl('tWhereLetter',t));
  st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
  const lab=document.createElement('div');lab.className='big';lab.textContent='איפה האות?';pr.appendChild(lab);st.appendChild(pr);
@@ -283,13 +304,13 @@ function sound(kind){const st=$('#stage');const key=kind==='open'?'first':'last'
  const letterOk=l=>WORDS.some(w=>w[key]===l&&(kind==='open'||w.endOk));
  const typeB=Math.random()<.4&&act.filter(letterOk).length>=1;
  if(!typeB){ // picture -> which letter
-  const w=pickTarget(pool);const t=w[key];
+  const w=pickTarget(pool);const t=w[key];curL=t;
   const ask=()=>say(P[kind==='open'?'startsWhich':'endsWhich'],w.w);
   const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
   const pic=document.createElement('div');pic.className='pic';pic.textContent=w.e;pic.onclick=()=>say(w.w);pr.appendChild(pic);st.appendChild(pr);
   st.appendChild(options(letterOpts(t,2,true),t,x=>x,ask));ask();
  }else{ // letter -> which picture
-  const L=pickTarget(act.filter(letterOk));
+  const L=pickTarget(act.filter(letterOk));curL=L;
   const right=rand(WORDS.filter(w=>w[key]===L&&(kind==='open'||w.endOk)));
   const others=shuffle(WORDS.filter(w=>w[key]!==L&&!confusable(w[key],L)&&(kind==='open'||w.endOk)&&w[kind==='open'?'last':'first']!==L)).slice(0,2);
   const ask=()=>say(tl(kind==='open'?'tWhatStarts':'tWhatEnds',L));
@@ -319,7 +340,7 @@ function learn(type){const st=$('#stage');let i=0;
   else{const ic=rand(COUNTERS);
    card.innerHTML=`<div class="glyph">${it}</div><div class="count">${Array.from({length:it},()=>`<span>${ic}</span>`).join('')||'<span style="opacity:.5">🌑</span>'}</div>`;
    const sp=[...card.querySelectorAll('.count span')];
-   let auto=false;const tc=it?tapCount(sp,()=>{if(auto){auto=false;tc.reset()}}):null;
+   let auto=false;const tc=it?tapCount(sp,()=>{auto=false}):null;
    // first the app counts by itself once; any tap stops it and the child counts alone
    const countUp=async()=>{if(it===0){say(C.numbers[0]);return}tc.reset();auto=true;
     for(let k=0;k<it;k++){if(!auto)return;sp[k].classList.add('ct');if(!await say(C.numbers[k+1]))return}auto=false};
@@ -335,16 +356,17 @@ function learn(type){const st=$('#stage');let i=0;
 
 // ---------- finger tracing ----------
 function trace(kind){const st=$('#stage');
- const t=kind==='letter'?pickTarget(activeLetters()):pickTarget(activeNums());
+ const t=kind==='letter'?pickTarget(activeLetters()):pickTarget(activeNums());curL=kind==='letter'?t:null;
  const txt=String(t);const nameT=kind==='letter'?tl('tLetter',t):C.numbers[t];
  const ask=()=>say(kind==='letter'?tl('tTraceLetter',t):tn('tTraceNumber',t));
  st.innerHTML='';const pr=document.createElement('div');pr.className='prompt';pr.appendChild(sayBtn(ask));
  const lab=document.createElement('div');lab.className='big';lab.textContent='כותבים באצבע ✍️';pr.appendChild(lab);st.appendChild(pr);
  const wrap=document.createElement('div');wrap.className='tracewrap';
- const bg=document.createElement('canvas'),fg=document.createElement('canvas');wrap.append(bg,fg);st.appendChild(wrap);
+ const bg=document.createElement('canvas'),fg=document.createElement('canvas'),dm=document.createElement('canvas');dm.className='demo';wrap.append(bg,fg,dm);st.appendChild(wrap);
  const row=document.createElement('div');row.className='row';
- const clr=document.createElement('button');clr.className='rnd';clr.style.cssText='width:80px;height:80px;font-size:40px';clr.textContent='🧽';row.appendChild(clr);st.appendChild(row);
- const N=600;[bg,fg].forEach(c=>{c.width=N;c.height=N});
+ const clr=document.createElement('button');clr.className='rnd';clr.style.cssText='width:80px;height:80px;font-size:40px';clr.textContent='🧽';row.appendChild(clr);
+ const dbtn=document.createElement('button');dbtn.className='rnd';dbtn.style.cssText='width:80px;height:80px;font-size:40px';dbtn.textContent='👀';row.appendChild(dbtn);st.appendChild(row);
+ const N=600;[bg,fg,dm].forEach(c=>{c.width=N;c.height=N});
  const fam='px "Noto Sans Hebrew", Arial, sans-serif';
  const tmp=document.createElement('canvas').getContext('2d');tmp.font='900 100'+fam;
  const mm=tmp.measureText(txt);const gw=(mm.actualBoundingBoxLeft||0)+(mm.actualBoundingBoxRight||60),gh=(mm.actualBoundingBoxAscent||70)+(mm.actualBoundingBoxDescent||0);
@@ -361,23 +383,49 @@ function trace(kind){const st=$('#stage');
  const mask=m.getImageData(0,0,N,N).data;
  const dl=document.createElement('canvas');dl.width=dl.height=N;const d=dl.getContext('2d');place(d);d.fillStyle=d.strokeStyle='#000';d.lineWidth=70;d.lineJoin='round';d.fillText(txt,N/2,y);d.strokeText(txt,N/2,y);
  const dmask=d.getImageData(0,0,N,N).data;
- const f=fg.getContext('2d');f.lineCap=f.lineJoin='round';f.lineWidth=48;f.strokeStyle='#facc15';f.shadowColor='#fde047';f.shadowBlur=18;
- let drawing=false,lx=0,ly=0,done=false,nudged=false;
+ const f=fg.getContext('2d');f.lineCap=f.lineJoin='round';f.lineWidth=40;f.strokeStyle='#facc15';f.shadowColor='#fde047';f.shadowBlur=18;
+ let drawing=false,lx=0,ly=0,done=false,nudged=false,errT=0;
  const pos=e=>{const r=fg.getBoundingClientRect();return[(e.clientX-r.left)*N/r.width,(e.clientY-r.top)*N/r.height]};
- fg.onpointerdown=e=>{if(done)return;fg.setPointerCapture(e.pointerId);drawing=true;[lx,ly]=pos(e);f.beginPath();f.arc(lx,ly,1,0,7);f.stroke()};
+ fg.onpointerdown=e=>{if(done)return;stopDemo();fg.setPointerCapture(e.pointerId);drawing=true;[lx,ly]=pos(e);f.beginPath();f.arc(lx,ly,1,0,7);f.stroke()};
  fg.onpointermove=e=>{if(!drawing)return;const[x,y2]=pos(e);f.beginPath();f.moveTo(lx,ly);f.lineTo(x,y2);f.stroke();lx=x;ly=y2};
  fg.onpointerup=fg.onpointercancel=()=>{if(!drawing)return;drawing=false;check()};
  clr.onclick=()=>{if(done)return;f.clearRect(0,0,N,N);nudged=false};
- function check(){const dr=f.getImageData(0,0,N,N).data;let tot=0,cov=0,drawn=0,inside=0;
-  for(let i=3;i<dr.length;i+=16){const isM=mask[i]>100,isD=dr[i]>100;if(isM){tot++;if(isD)cov++}if(isD){drawn++;if(dmask[i]>100)inside++}}
+ function check(){const dr=f.getImageData(0,0,N,N).data;let tot=0,cov=0,drawn=0,inside=0,gx0=N,gx1=0,gy0=N,gy1=0,dx0=N,dx1=0,dy0=N,dy1=0;
+  for(let i=3;i<dr.length;i+=16){const p=i>>2,px=p%N,py=(p/N)|0,isM=mask[i]>100,isD=dr[i]>100;
+   if(isM){tot++;if(px<gx0)gx0=px;if(px>gx1)gx1=px;if(py<gy0)gy0=py;if(py>gy1)gy1=py;if(isD)cov++}
+   if(isD){drawn++;if(dmask[i]>100){inside++;if(px<dx0)dx0=px;if(px>dx1)dx1=px;if(py<dy0)dy0=py;if(py>dy1)dy1=py}}}
   const c=tot?cov/tot:0,ins=drawn?inside/drawn:0;
-  if(c>=.62&&ins>=.55){done=true;praise();
-   b.setLineDash([]);b.fillStyle='#fde68a';b.fillText(txt,N/2,y);f.clearRect(0,0,N,N);setTimeout(()=>say(nameT),900);scored()}
-  else if(c>=.35&&!nudged){nudged=true;say(P.traceMore)}
-  else if(ins<.35&&drawn>400){f.clearRect(0,0,N,N);say(P.tryAgain).then(ask)}}
- ask();}
+  // direction only: the stroke must stay on the letter and travel across most of its width/height
+  const sx=(dx1-dx0)/Math.max(1,gx1-gx0),sy=(dy1-dy0)/Math.max(1,gy1-gy0);
+  const gwid=gx1-gx0,ghei=gy1-gy0;
+  const spanOk=(gwid<N*.12||sx>=.6)&&(ghei<N*.12||sy>=.6)&&Math.max(sx,sy)>=.7;
+  if(spanOk&&c>=.2&&ins>=.6){done=true;praise();
+   b.setLineDash([]);b.fillStyle='#fde68a';b.fillText(txt,N/2,y);f.clearRect(0,0,N,N);setTimeout(()=>say(nameT),900);if(!errT)stat(true);scored()}
+  else if(c>=.1&&ins>=.5&&!nudged){nudged=true;say(P.traceMore)}
+  else if(ins<.35&&drawn>400){f.clearRect(0,0,N,N);if(!errT){errT=1;stat(false);G.hadErr=true}say(P.tryAgain).then(ask)}}
 
-// ---------- galaxy ----------
+ // ---- demo: a finger shows where to start and which way to go ----
+ const dc=dm.getContext('2d');let pts=[],anim=0,tkn=0;
+ (function(){const q=[];for(let yy=12;yy<N;yy+=26)for(let xx=12;xx<N;xx+=26)if(mask[(yy*N+xx)*4+3]>100)q.push([xx,yy]);
+  if(!q.length)return;
+  const top=Math.min(...q.map(p=>p[1]));const cand=q.filter(p=>p[1]<=top+30);
+  let cur=cand.reduce((a,p)=>(kind==='letter'?p[0]>a[0]:p[0]<a[0])?p:a);
+  const left=q.filter(p=>p!==cur);pts=[cur];
+  while(left.length&&pts.length<26){let bi=0,bd=1e9;left.forEach((p,i)=>{const d=(p[0]-cur[0])**2+(p[1]-cur[1])**2;if(d<bd){bd=d;bi=i}});if(bd>150*150)break;cur=left.splice(bi,1)[0];pts.push(cur)}})();
+ function startDot(){dc.clearRect(0,0,N,N);if(!pts.length)return;dc.fillStyle='#4ade80';dc.shadowColor='#4ade80';dc.shadowBlur=26;dc.beginPath();dc.arc(pts[0][0],pts[0][1],24,0,7);dc.fill();dc.shadowBlur=0}
+ function stopDemo(){tkn++;cancelAnimationFrame(anim);if(!done)startDot();else dc.clearRect(0,0,N,N)}
+ function demo(){stopDemo();if(pts.length<2)return;const my=tkn;const T0=performance.now(),D=Math.min(4200,900+pts.length*130);
+  const at=u=>{const L=pts.length-1,v=u*L,i=Math.min(L-1,Math.floor(v)),r=v-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*r,pts[i][1]+(pts[i+1][1]-pts[i][1])*r]};
+  const step=t=>{if(my!==tkn)return;const u=Math.min(1,(t-T0)/D);dc.clearRect(0,0,N,N);
+   dc.strokeStyle='#4ade80cc';dc.lineWidth=16;dc.lineCap=dc.lineJoin='round';dc.beginPath();dc.moveTo(pts[0][0],pts[0][1]);
+   const L=pts.length-1;for(let i=1;i<=Math.floor(u*L);i++)dc.lineTo(pts[i][0],pts[i][1]);const p=at(u);dc.lineTo(p[0],p[1]);dc.stroke();
+   dc.font='80px serif';dc.textAlign='center';dc.fillText('👆',p[0],p[1]+70);
+   if(u<1)anim=requestAnimationFrame(step);else setTimeout(()=>{if(my===tkn)startDot()},700)};
+  anim=requestAnimationFrame(step)}
+ dbtn.onclick=demo;
+ ask();startDot();setTimeout(()=>{if(!drawing&&!done)demo()},1800);}
+
+// ---------- galaxy
 function renderGalaxy(){$('#gal').innerHTML=S.planets.map((p,i)=>`<span style="animation-delay:${-i*.37}s">${p}</span>`).join('');$('#galEmpty').style.display=S.planets.length?'none':'block'}
 
 // ---------- parent area ----------
@@ -394,17 +442,29 @@ function renderParent(){const all=C.letters.map(x=>x.l);
  <p>עד איזה מספר?</p>
  <div><button class="pbtn" data-n="3">עד 3</button><button class="pbtn" data-n="5">עד 5</button><button class="pbtn" data-n="10">עד 10</button></div>
  <p id="nmx"></p>
+ <h2>הקלטת קול משלכם 🎙️</h2>
+ <p>אפשר להקליט אמא או סבא אומרים כל אות, והאפליקציה תשמיע את ההקלטה במקום הקול המלאכותי. לוחצים 🎙️ כדי להתחיל להקליט, ושוב כדי לעצור. הקלטה אומרים: "האות ___" (למשל "האות בית").</p>
+ <div id="recs">${all.map(l=>`<div class="rec"><b>${l}</b><button data-rec="${l}">🎙️</button><button data-play="${l}">▶️</button><button data-del="${l}">🗑️</button><span class="has" data-has="${l}">${OVR[tl('tLetter',l).normalize('NFC')]?'✔ מוקלט':''}</span></div>`).join('')}</div>
  <h2>התקדמות</h2>
- <p>⭐ ${S.stars} כוכבים · 🪐 ${S.planets.length} כוכבי לכת</p>
+ <p>⭐ ${S.stars} כוכבים · 🪐 ${S.planets.length} כוכבי לכת</p><p>אותיות שקשה לו: ${weak().join(' ')||'עדיין אין'}</p>
  <button class="pbtn" id="reset" style="background:#9f1239">איפוס התקדמות</button>
  <p class="small">"צליל סוגר" משתמש רק במילים שנגמרות באות רגילה (לא אותיות סופיות), כדי שיהיה פשוט.</p>`;
+ let mr=null,chunks=[],recL=null;
+ $('#recs').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const l=b.dataset.rec||b.dataset.play||b.dataset.del;const key=tl('tLetter',l).normalize('NFC');
+  if(b.dataset.play){const u=OVR[key];if(u)new Audio(u).play();return}
+  if(b.dataset.del){await recPut(key,null);document.querySelector(`[data-has="${l}"]`).textContent='';return}
+  if(mr&&mr.state==='recording'){mr.stop();return}
+  try{const strm=await navigator.mediaDevices.getUserMedia({audio:true});mr=new MediaRecorder(strm);chunks=[];recL=l;
+   mr.ondataavailable=x=>chunks.push(x.data);
+   mr.onstop=async()=>{strm.getTracks().forEach(t=>t.stop());b.classList.remove('on');await recPut(key,new Blob(chunks,{type:mr.mimeType}));document.querySelector(`[data-has="${l}"]`).textContent='✔ מוקלט'};
+   mr.start();b.classList.add('on')}catch(err){alert('אין גישה למיקרופון')}};
  const upd=()=>{$('#nmx').textContent='נבחר: עד '+S.numMax};upd();
  $('#lg').querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const l=bt.dataset.l;
   if(S.letters.includes(l)){if(S.letters.length<=1)return;S.letters=S.letters.filter(x=>x!==l)}else S.letters.push(l);save();bt.classList.toggle('on')});
  $('#allL').onclick=()=>{S.letters=all.slice();save();renderParent()};
  $('#noneL').onclick=()=>{S.letters=[all[0]];save();renderParent()};
  document.querySelectorAll('[data-n]').forEach(bt=>bt.onclick=()=>{S.numMax=+bt.dataset.n;save();upd()});
- $('#reset').onclick=()=>{S.stars=0;S.planets=[];save();renderParent()};}
+ $('#reset').onclick=()=>{S.stars=0;S.planets=[];S.stats={};save();renderParent()};}
 
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
