@@ -340,10 +340,9 @@ function learn(type){const st=$('#stage');let i=0;
   else{const ic=rand(COUNTERS);
    card.innerHTML=`<div class="glyph">${it}</div><div class="count">${Array.from({length:it},()=>`<span>${ic}</span>`).join('')||'<span style="opacity:.5">🌑</span>'}</div>`;
    const sp=[...card.querySelectorAll('.count span')];
-   let auto=false;const tc=it?tapCount(sp,()=>{auto=false}):null;
-   // first the app counts by itself once; any tap stops it and the child counts alone
-   const countUp=async()=>{if(it===0){say(C.numbers[0]);return}tc.reset();auto=true;
-    for(let k=0;k<it;k++){if(!auto)return;sp[k].classList.add('ct');if(!await say(C.numbers[k+1]))return}auto=false};
+   // the card says only the number that is shown ("ארבע"), not 1-2-3-4
+   const sayN=()=>{say(C.numbers[it]);sp.forEach(x=>x.classList.add('ct'));setTimeout(()=>sp.forEach(x=>x.classList.remove('ct')),1200)};
+   const countUp=sayN;sp.forEach(x=>x.onclick=e=>{e.stopPropagation();sayN()});
    card.querySelector('.glyph').onclick=countUp;countUp();}
   st.appendChild(card);
   const nav=document.createElement('div');nav.className='nav';
