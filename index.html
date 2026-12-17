@@ -415,7 +415,7 @@ function trace(kind){const st=$('#stage');
  function stopDemo(){tkn++;cancelAnimationFrame(anim);if(!done)startDot();else dc.clearRect(0,0,N,N)}
  function demo(){stopDemo();if(pts.length<2)return;const my=tkn;const T0=performance.now(),D=Math.min(4200,900+pts.length*130);
   const at=u=>{const L=pts.length-1,v=u*L,i=Math.min(L-1,Math.floor(v)),r=v-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*r,pts[i][1]+(pts[i+1][1]-pts[i][1])*r]};
-  const step=t=>{if(my!==tkn)return;const u=Math.min(1,(t-T0)/D);dc.clearRect(0,0,N,N);
+  const step=t=>{if(my!==tkn)return;const u=Math.max(0,Math.min(1,(t-T0)/D));dc.clearRect(0,0,N,N);
    dc.strokeStyle='#4ade80cc';dc.lineWidth=16;dc.lineCap=dc.lineJoin='round';dc.beginPath();dc.moveTo(pts[0][0],pts[0][1]);
    const L=pts.length-1;for(let i=1;i<=Math.floor(u*L);i++)dc.lineTo(pts[i][0],pts[i][1]);const p=at(u);dc.lineTo(p[0],p[1]);dc.stroke();
    dc.font='80px serif';dc.textAlign='center';dc.fillText('👆',p[0],p[1]+70);
